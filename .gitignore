@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+*.rpm
+
+# Agent / editor files
+CLAUDE.md
+.claude/
+.idea/
+.vscode/
