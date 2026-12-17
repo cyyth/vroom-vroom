@@ -121,10 +121,10 @@ fn event_loop<W: Write>(
         if finished {
             scan = None;
             app.on_scan_done();
-            if let Some(cache) = &session.cache {
-                if let Err(e) = cache.store(&app.root, session.all, &app.items) {
-                    app.notice = Some(format!("cache: {e:#}"));
-                }
+            if let Some(cache) = &session.cache
+                && let Err(e) = cache.store(&app.root, session.all, &app.items)
+            {
+                app.notice = Some(format!("cache: {e:#}"));
             }
         }
         app.refilter();
@@ -500,14 +500,14 @@ fn render_status(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn display_root(root: &Path) -> String {
-    if let Some(home) = directories::BaseDirs::new().map(|b| b.home_dir().to_path_buf()) {
-        if let Ok(rest) = root.strip_prefix(&home) {
-            return if rest.as_os_str().is_empty() {
-                "~".into()
-            } else {
-                format!("~/{}", rest.display())
-            };
-        }
+    if let Some(home) = directories::BaseDirs::new().map(|b| b.home_dir().to_path_buf())
+        && let Ok(rest) = root.strip_prefix(&home)
+    {
+        return if rest.as_os_str().is_empty() {
+            "~".into()
+        } else {
+            format!("~/{}", rest.display())
+        };
     }
     root.display().to_string()
 }
