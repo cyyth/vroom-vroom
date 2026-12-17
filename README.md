@@ -23,7 +23,7 @@ vim-style TUI. Its short alias is **`vv`**.
 
 ### Fedora / RHEL (`.rpm`)
 
-Download the `.rpm` for your architecture from the
+Download the x86_64 `.rpm` from the
 [latest release](https://github.com/cyyth/vroom-vroom/releases/latest), then:
 
 ```sh
@@ -153,8 +153,8 @@ cargo generate-rpm
 rpm -qpl target/generate-rpm/*.rpm
 ```
 
-Pushing a `v*` tag runs the release workflow. It builds `x86_64` and
-`aarch64` RPMs and publishes them to a GitHub Release with SHA256 checksums.
+Pushing a `v*` tag runs the release workflow. It builds the `x86_64` RPM
+and publishes it to a GitHub Release with SHA256 checksums.
 
 ## License
 
