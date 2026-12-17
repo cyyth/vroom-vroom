@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Without shell integration, selecting a directory now re-opens the shell
+  you ran `vv` from (e.g. fish) instead of the login shell from `$SHELL`.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

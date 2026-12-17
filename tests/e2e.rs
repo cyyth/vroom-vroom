@@ -82,13 +82,20 @@ impl Pty {
         let screen = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&screen);
         let mut reader = master.try_clone().unwrap();
+        let mut replier = master.try_clone().unwrap();
         thread::spawn(move || {
             let mut buf = [0u8; 8192];
             while let Ok(n) = reader.read(&mut buf) {
                 if n == 0 {
                     break;
                 }
-                sink.lock().unwrap().extend_from_slice(&buf[..n]);
+                let chunk = &buf[..n];
+                // Answer "primary device attributes" queries like a real
+                // terminal; interactive shells (fish 4) wait for the reply.
+                if contains(chunk, b"\x1b[c") || contains(chunk, b"\x1b[0c") {
+                    let _ = replier.write_all(b"\x1b[?62;22c");
+                }
+                sink.lock().unwrap().extend_from_slice(chunk);
             }
         });
         Self {
@@ -147,6 +154,10 @@ impl Pty {
         }
         (status, stdout)
     }
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|w| w == needle)
 }
 
 /// A small directory tree plus an isolated cache directory.
@@ -405,4 +416,31 @@ fn fish_integration_changes_directory() {
         through_shell(&fx, "fish", &args, FISH_SCRIPT, "\x1bq"),
         format!("130:{start}")
     );
+}
+
+/// Without the integration, selecting re-opens the shell the user was in,
+/// even when the login shell (`$SHELL`) is a different one.
+#[test]
+fn direct_run_reopens_the_calling_shell_not_login_shell() {
+    if !shell_available("fish") {
+        return;
+    }
+    let fx = Fixture::new();
+    let home = fx.root.parent().unwrap().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let mut cmd = fx.command("fish");
+    cmd.args(["--no-config", "-c", "vroom-vroom $ROOT"])
+        .env("SHELL", "/bin/bash")
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("fish_greeting", "");
+    let mut pty = Pty::spawn(cmd, false);
+    pty.ready();
+    pty.keys("comp\r");
+    thread::sleep(Duration::from_millis(1500));
+    // Only fish understands `set -l`; bash would write ":<dir>".
+    pty.keys("set -l sh fish; echo $sh:$PWD > $OUT; exit\r");
+    let (status, _) = pty.finish();
+    assert!(status.success());
+    assert_eq!(fx.out(), format!("fish:{}", fx.path("src/components")));
 }

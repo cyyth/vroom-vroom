@@ -5,7 +5,42 @@
 //! `cd` into it. Informational invocations (`init`, `--help`, `--version`)
 //! are passed straight through so their output is not swallowed.
 
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
 use crate::cli::Shell;
+
+/// Interactive shells we are willing to re-open in the selected directory.
+const KNOWN_SHELLS: &[&str] = &[
+    "bash", "zsh", "fish", "sh", "dash", "ksh", "mksh", "yash", "tcsh", "csh", "nu", "elvish",
+    "xonsh", "ion", "oil", "osh", "pwsh",
+];
+
+/// Whether `path` names a known interactive shell (e.g. `/usr/bin/fish`).
+pub fn is_shell(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.trim_start_matches('-'))
+        .is_some_and(|n| KNOWN_SHELLS.contains(&n))
+}
+
+/// The shell to open in the selected directory when there is no shell
+/// integration: the shell that launched us (so fish users get fish even if
+/// their login shell is bash), falling back to `$SHELL`, then `/bin/sh`.
+pub fn interactive_shell() -> PathBuf {
+    let parent = std::os::unix::process::parent_id();
+    pick_shell(
+        std::fs::read_link(format!("/proc/{parent}/exe")).ok(),
+        std::env::var_os("SHELL"),
+    )
+}
+
+fn pick_shell(parent_exe: Option<PathBuf>, env_shell: Option<OsString>) -> PathBuf {
+    parent_exe
+        .filter(|p| is_shell(p))
+        .or_else(|| env_shell.filter(|s| !s.is_empty()).map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("/bin/sh"))
+}
 
 const POSIX: &str = r#"# vroom-vroom shell integration
 vroom-vroom() {
@@ -72,6 +107,31 @@ mod tests {
             assert!(script.contains("vv"), "{shell:?}");
             assert!(script.contains("cd --"), "{shell:?}");
         }
+    }
+
+    #[test]
+    fn prefers_parent_shell_over_login_shell() {
+        let fish = Some(PathBuf::from("/usr/bin/fish"));
+        let bash = Some(OsString::from("/bin/bash"));
+        assert_eq!(
+            pick_shell(fish, bash.clone()),
+            PathBuf::from("/usr/bin/fish")
+        );
+        // Launched from something that is not a shell (an editor, a test
+        // harness): fall back to $SHELL, then /bin/sh.
+        let editor = Some(PathBuf::from("/usr/bin/nvim"));
+        assert_eq!(pick_shell(editor, bash), PathBuf::from("/bin/bash"));
+        assert_eq!(
+            pick_shell(None, Some(OsString::new())),
+            PathBuf::from("/bin/sh")
+        );
+    }
+
+    #[test]
+    fn recognises_shells() {
+        assert!(is_shell(Path::new("/usr/bin/zsh")));
+        assert!(is_shell(Path::new("-bash")));
+        assert!(!is_shell(Path::new("/usr/bin/cargo")));
     }
 
     #[test]

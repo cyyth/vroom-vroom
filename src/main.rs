@@ -64,13 +64,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
 /// the `init` integration the next best thing is a shell that already lives
 /// in the selected directory. Only returns if `exec` fails.
 fn open_shell(dir: &Path) -> anyhow::Error {
-    let shell = std::env::var_os("SHELL")
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "/bin/sh".into());
+    let shell = shell::interactive_shell();
     let err = std::process::Command::new(&shell).current_dir(dir).exec();
     anyhow::Error::new(err).context(format!(
         "cannot start {} in {}",
-        Path::new(&shell).display(),
+        shell.display(),
         dir.display()
     ))
 }
