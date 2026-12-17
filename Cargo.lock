@@ -1005,6 +1005,7 @@ dependencies = [
  "crossbeam-channel",
  "directories",
  "ignore",
+ "libc",
  "nucleo-matcher",
  "postcard",
  "ratatui",
