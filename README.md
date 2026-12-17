@@ -40,8 +40,9 @@ cargo install --git https://github.com/cyyth/vroom-vroom
 
 ## Shell setup
 
-A program cannot change its parent shell's directory. Add the wrapper
-functions to your shell config so `vroom-vroom` and `vv` can `cd` for you:
+This works without any setup. When you select a directory, vroom-vroom opens
+your `$SHELL` inside it (`exit` takes you back). For a true in-place `cd`
+with no nested shell, add the wrapper functions to your shell config:
 
 ```sh
 # ~/.bashrc
@@ -65,6 +66,7 @@ vroom-vroom init <bash|zsh|fish>
 
   [DIR]          Root to search from (default: current directory; `~` allowed)
   -a, --all      Include hidden and ignored directories (like `fd -H -I`)
+  -p, --print    Print the selected path instead of opening a shell in it
   --no-preview   Disable the folder preview pane
   --no-cache     Neither read nor write the directory cache
   --refresh      Ignore the cache and rebuild it from a fresh scan
@@ -77,9 +79,10 @@ vv -a ~           # include dotfiles and ignored dirs
 vv --no-preview   # list only
 ```
 
-If you select a directory, `vroom-vroom` prints its absolute path and exits
-with status `0`. If you cancel, it prints nothing and exits with `130`. This
-makes it easy to use in scripts too: `cd "$(command vroom-vroom)"`.
+When stdout is captured (as by the wrappers, or in `$(...)`) or `--print` is
+given, `vroom-vroom` prints the selected absolute path and exits with `0`
+instead of opening a shell. If you cancel, it prints nothing and exits with
+`130`. This makes it easy to use in scripts: `cd "$(command vroom-vroom)"`.
 
 ## Keybindings
 
@@ -135,6 +138,11 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+`tests/e2e.rs` drives the real TUI through a pseudo-terminal, including the
+bash, zsh and fish integrations. Missing shells are skipped locally. CI sets
+`VV_E2E_REQUIRE_SHELLS=1`, and also installs the RPM on `fedora:latest` and
+reruns the suite against `/usr/bin/vroom-vroom` (`VV_E2E_BIN`).
 
 To build the RPM locally:
 

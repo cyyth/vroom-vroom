@@ -54,3 +54,91 @@ jobs:
         with:
           key: ${{ matrix.toolchain }}
       - run: cargo test --locked
+
+  e2e:
+    name: end-to-end (bash, zsh, fish)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shells
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh fish
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Drive the TUI through a pty
+        env:
+          VV_E2E_REQUIRE_SHELLS: "1"
+        run: cargo test --locked --test e2e -- --nocapture
+
+  rpm:
+    name: build rpm
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rpm
+      - name: Install rpm tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+          cargo install --locked cargo-generate-rpm
+      - name: Build release binary and RPM
+        run: |
+          cargo build --release --locked
+          cargo generate-rpm
+      - name: Build e2e test runner
+        run: |
+          runner=$(cargo test --release --locked --test e2e --no-run --message-format=json \
+            | jq -r 'select(.profile.test == true and .target.name == "e2e") | .executable')
+          mkdir -p dist
+          cp "$runner" dist/e2e
+          cp target/generate-rpm/*.rpm dist/
+      - name: Verify RPM contents
+        run: |
+          rpm -qpl dist/*.rpm | tee contents.txt
+          grep -qx /usr/bin/vroom-vroom contents.txt
+          grep -qx /usr/bin/vv contents.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-rpm
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  fedora:
+    name: install on fedora:latest
+    needs: rpm
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-rpm
+          path: dist
+      - name: Install RPM with dnf
+        run: dnf install -y ./dist/vroom-vroom-*.rpm bash zsh fish
+      - name: Check installed files
+        run: |
+          rpm -ql vroom-vroom
+          test -x /usr/bin/vroom-vroom
+          test -x /usr/bin/vv
+          vroom-vroom --version
+          vv --version
+          vroom-vroom init bash | bash -n
+          vroom-vroom init zsh | zsh -n
+          vroom-vroom init fish | fish --no-execute
+      - name: End-to-end against the installed binary
+        env:
+          VV_E2E_BIN: /usr/bin/vroom-vroom
+          VV_E2E_REQUIRE_SHELLS: "1"
+        run: |
+          chmod +x dist/e2e
+          ./dist/e2e --nocapture
+      - name: Uninstall cleanly
+        run: |
+          dnf remove -y vroom-vroom
+          test ! -e /usr/bin/vroom-vroom
+          test ! -e /usr/bin/vv
