@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Fuzzy directory jumper with a vim-style modal TUI (`vroom-vroom` / `vv`).
+- Parallel directory discovery with fd semantics (`--all` for hidden and
+  ignored directories).
+- Stale-while-revalidate directory cache under `$XDG_CACHE_HOME/vroom-vroom`.
+- Asynchronous folder preview pane (`--no-preview`, `Alt-p`).
+- Shell integration for bash, zsh and fish (`vroom-vroom init <shell>`).
+- Fedora RPM packaging and GitHub Actions CI/release workflows.
