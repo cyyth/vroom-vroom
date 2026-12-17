@@ -35,6 +35,77 @@ pub fn interactive_shell() -> PathBuf {
     )
 }
 
+/// The integration-capable shell a path refers to, if any.
+pub fn shell_kind(path: &Path) -> Option<Shell> {
+    match path.file_name()?.to_str()?.trim_start_matches('-') {
+        "bash" => Some(Shell::Bash),
+        "zsh" => Some(Shell::Zsh),
+        "fish" => Some(Shell::Fish),
+        _ => None,
+    }
+}
+
+/// The line that loads the integration from a shell's startup file.
+pub fn init_line(shell: Shell) -> &'static str {
+    match shell {
+        Shell::Bash => r#"eval "$(vroom-vroom init bash)""#,
+        Shell::Zsh => r#"eval "$(vroom-vroom init zsh)""#,
+        Shell::Fish => "vroom-vroom init fish | source",
+    }
+}
+
+/// The startup file the integration belongs in. `var` looks up environment
+/// variables (`ZDOTDIR`, `XDG_CONFIG_HOME`).
+pub fn rc_file(shell: Shell, home: &Path, var: impl Fn(&str) -> Option<OsString>) -> PathBuf {
+    let dir = |name: &str, default: PathBuf| {
+        var(name)
+            .filter(|v| !v.is_empty())
+            .map_or(default, PathBuf::from)
+    };
+    match shell {
+        Shell::Bash => home.join(".bashrc"),
+        Shell::Zsh => dir("ZDOTDIR", home.to_path_buf()).join(".zshrc"),
+        Shell::Fish => dir("XDG_CONFIG_HOME", home.join(".config")).join("fish/config.fish"),
+    }
+}
+
+/// Whether a startup file already loads the integration.
+pub fn is_installed(rc_contents: &str) -> bool {
+    rc_contents.contains("vroom-vroom init")
+}
+
+/// Append the integration to `rc`, creating it if needed. Returns `false`
+/// (and changes nothing) if it is already there.
+pub fn install(shell: Shell, rc: &Path) -> std::io::Result<bool> {
+    use std::io::Write;
+    let existing = match std::fs::read_to_string(rc) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    if is_installed(&existing) {
+        return Ok(false);
+    }
+    if let Some(dir) = rc.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let sep = if existing.is_empty() || existing.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(rc)?;
+    write!(
+        f,
+        "{sep}\n# vroom-vroom: fuzzy cd (https://github.com/cyyth/vroom-vroom)\n{}\n",
+        init_line(shell)
+    )?;
+    Ok(true)
+}
+
 fn pick_shell(parent_exe: Option<PathBuf>, env_shell: Option<OsString>) -> PathBuf {
     parent_exe
         .filter(|p| is_shell(p))
@@ -125,6 +196,55 @@ mod tests {
             pick_shell(None, Some(OsString::new())),
             PathBuf::from("/bin/sh")
         );
+    }
+
+    #[test]
+    fn rc_files_follow_shell_conventions() {
+        let home = Path::new("/home/u");
+        let none = |_: &str| None;
+        assert_eq!(
+            rc_file(Shell::Bash, home, none),
+            PathBuf::from("/home/u/.bashrc")
+        );
+        assert_eq!(
+            rc_file(Shell::Zsh, home, none),
+            PathBuf::from("/home/u/.zshrc")
+        );
+        assert_eq!(
+            rc_file(Shell::Fish, home, none),
+            PathBuf::from("/home/u/.config/fish/config.fish")
+        );
+        let xdg = |k: &str| (k == "XDG_CONFIG_HOME").then(|| OsString::from("/x"));
+        assert_eq!(
+            rc_file(Shell::Fish, home, xdg),
+            PathBuf::from("/x/fish/config.fish")
+        );
+        let zdot = |k: &str| (k == "ZDOTDIR").then(|| OsString::from("/z"));
+        assert_eq!(rc_file(Shell::Zsh, home, zdot), PathBuf::from("/z/.zshrc"));
+    }
+
+    #[test]
+    fn install_appends_once_and_creates_dirs() {
+        let d = tempfile::tempdir().unwrap();
+        let rc = d.path().join("fish/config.fish");
+        assert!(install(Shell::Fish, &rc).unwrap());
+        assert!(!install(Shell::Fish, &rc).unwrap());
+        let text = std::fs::read_to_string(&rc).unwrap();
+        assert_eq!(text.matches("vroom-vroom init fish | source").count(), 1);
+
+        let bashrc = d.path().join(".bashrc");
+        std::fs::write(&bashrc, "alias ll='ls -l'").unwrap();
+        install(Shell::Bash, &bashrc).unwrap();
+        let text = std::fs::read_to_string(&bashrc).unwrap();
+        assert!(text.starts_with("alias ll='ls -l'\n\n# vroom-vroom"));
+        assert!(text.ends_with("eval \"$(vroom-vroom init bash)\"\n"));
+    }
+
+    #[test]
+    fn shell_kinds() {
+        assert_eq!(shell_kind(Path::new("/usr/bin/fish")), Some(Shell::Fish));
+        assert_eq!(shell_kind(Path::new("-zsh")), Some(Shell::Zsh));
+        assert_eq!(shell_kind(Path::new("/bin/dash")), None);
     }
 
     #[test]

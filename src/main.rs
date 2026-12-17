@@ -8,7 +8,7 @@ use clap::Parser;
 use vroom_vroom::app::App;
 use vroom_vroom::cache::Cache;
 use vroom_vroom::cli::{self, Cli, Command};
-use vroom_vroom::{shell, ui};
+use vroom_vroom::{setup, shell, ui};
 
 /// Exit status for a cancelled selection (128 + SIGINT), like fzf.
 const EXIT_CANCELLED: u8 = 130;
@@ -31,6 +31,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     }
 
     let root = cli::resolve_root(cli.dir.as_deref())?;
+    let print = cli.print || !std::io::stdout().is_terminal();
+    if !print {
+        setup::offer_once();
+    }
     let cache = if cli.no_cache {
         None
     } else {
@@ -47,7 +51,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         cache,
     };
     match ui::run(app, session)? {
-        Some(path) if cli.print || !std::io::stdout().is_terminal() => {
+        Some(path) if print => {
             let mut out = std::io::stdout().lock();
             writeln!(out, "{}", path.display())?;
             out.flush()?;

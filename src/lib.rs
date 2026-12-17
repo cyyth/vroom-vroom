@@ -10,7 +10,8 @@
 //! - [`input`]: single-line text input with readline/vim editing
 //! - [`app`]: application state and (vim-style) key handling
 //! - [`ui`]: terminal setup, event loop and rendering
-//! - [`shell`]: shell integration scripts
+//! - [`shell`]: shell integration scripts and installation
+//! - [`setup`]: one-time offer to install the shell integration
 
 pub mod app;
 pub mod cache;
@@ -18,6 +19,7 @@ pub mod cli;
 pub mod input;
 pub mod matcher;
 pub mod preview;
+pub mod setup;
 pub mod shell;
 pub mod ui;
 pub mod walker;
