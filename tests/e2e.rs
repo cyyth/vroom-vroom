@@ -205,6 +205,7 @@ impl Fixture {
             .env("XDG_STATE_HOME", self.home.join(".local/state"))
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env_remove("ZDOTDIR")
+            .env("SHELL", "/bin/sh")
             .env("XDG_CACHE_HOME", &self.cache)
             .env("PATH", path)
             .env("ROOT", &self.root)
@@ -461,9 +462,11 @@ const SETUP_PROMPT: &str = "Add it now? [Y/n]";
 fn direct_from_shell(fx: &Fixture, shell: &str, args: &[&str], answer: Option<&str>) -> String {
     let mut cmd = fx.command(shell);
     let script = if shell == "fish" {
-        "vroom-vroom $ROOT"
+        "vroom-vroom $ROOT; exit $status"
     } else {
-        r#"vroom-vroom "$ROOT""#
+        // A trailing command stops `bash -c` from exec-ing vroom-vroom
+        // directly, so (as in an interactive shell) bash stays its parent.
+        r#"vroom-vroom "$ROOT"; exit $?"#
     };
     cmd.args(args).arg(script);
     let mut pty = Pty::spawn(cmd, false);
