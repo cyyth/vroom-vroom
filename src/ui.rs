@@ -17,7 +17,7 @@ use ratatui::crossterm::{cursor, execute, terminal};
 use ratatui::layout::{Constraint, Direction, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
+use ratatui::widgets::{Block, BorderType, Borders, Padding, Paragraph};
 
 use crate::app::{Action, App, Mode};
 use crate::cache::Cache;
@@ -196,6 +196,7 @@ fn rounded(title: Line<'static>) -> Block<'static> {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(BORDER))
+        .padding(Padding::horizontal(1))
         .title(title)
 }
 
@@ -237,7 +238,7 @@ fn render_search(f: &mut Frame, app: &App, area: Rect, tick: usize) {
         Span::styled("vroom-vroom", Style::default().fg(ACCENT).bold()),
         Span::styled(format!(" {root} "), Style::default().fg(MUTED)),
     ]);
-    let mut right = Vec::new();
+    let mut right = vec![Span::raw(" ")];
     if app.scanning {
         right.push(Span::styled(
             format!("{} indexing ", SPINNER[tick % SPINNER.len()]),
