@@ -1,0 +1,3 @@
+#!/bin/sh
+# Short alias for vroom-vroom.
+exec /usr/bin/vroom-vroom "$@"

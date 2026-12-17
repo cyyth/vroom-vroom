@@ -1,0 +1,154 @@
+# vroom-vroom
+
+[![CI](https://github.com/cyyth/vroom-vroom/actions/workflows/ci.yml/badge.svg)](https://github.com/cyyth/vroom-vroom/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/cyyth/vroom-vroom)](https://github.com/cyyth/vroom-vroom/releases)
+
+A blazing-fast terminal directory jumper. It combines `fd`-style directory
+discovery with `fzf`-style fuzzy finding in one native Rust binary, with a
+vim-style TUI. Its short alias is **`vv`**.
+
+- **Fast discovery.** It uses the parallel walker from `ignore`, the same
+  one `fd` and `ripgrep` use. It respects `.gitignore`, `.ignore` and
+  `.fdignore`.
+- **fzf-style matching.** Matching uses `nucleo` with smart case, path-aware
+  scoring and highlighted matches.
+- **Instant start.** Results are cached per root and shown straight away.
+  A background rescan updates the list live and then rewrites the cache.
+- **Live folder preview.** The preview pane loads off the main thread, so
+  fast scrolling never stutters.
+- **Clean output.** The UI draws on `/dev/tty`, so stdout carries only the
+  selected path.
+
+## Install
+
+### Fedora / RHEL (`.rpm`)
+
+Download the `.rpm` for your architecture from the
+[latest release](https://github.com/cyyth/vroom-vroom/releases/latest), then:
+
+```sh
+sudo dnf install ./vroom-vroom-*.rpm
+```
+
+This installs `/usr/bin/vroom-vroom` and the `/usr/bin/vv` alias.
+
+### From source
+
+```sh
+cargo install --git https://github.com/cyyth/vroom-vroom
+```
+
+## Shell setup
+
+A program cannot change its parent shell's directory. Add the wrapper
+functions to your shell config so `vroom-vroom` and `vv` can `cd` for you:
+
+```sh
+# ~/.bashrc
+eval "$(vroom-vroom init bash)"
+
+# ~/.zshrc
+eval "$(vroom-vroom init zsh)"
+```
+
+```fish
+# ~/.config/fish/config.fish
+vroom-vroom init fish | source
+```
+
+## Usage
+
+```text
+vv [OPTIONS] [DIR]
+vroom-vroom [OPTIONS] [DIR]
+vroom-vroom init <bash|zsh|fish>
+
+  [DIR]          Root to search from (default: current directory; `~` allowed)
+  -a, --all      Include hidden and ignored directories (like `fd -H -I`)
+  --no-preview   Disable the folder preview pane
+  --no-cache     Neither read nor write the directory cache
+  --refresh      Ignore the cache and rebuild it from a fresh scan
+```
+
+```sh
+vv                # jump anywhere below the current directory
+vv ~/code         # jump within ~/code
+vv -a ~           # include dotfiles and ignored dirs
+vv --no-preview   # list only
+```
+
+If you select a directory, `vroom-vroom` prints its absolute path and exits
+with status `0`. If you cancel, it prints nothing and exits with `130`. This
+makes it easy to use in scripts too: `cd "$(command vroom-vroom)"`.
+
+## Keybindings
+
+vroom-vroom is modal, like vim. It starts in **insert** mode so you can type
+right away.
+
+| Insert mode               | Action                               |
+| ------------------------- | ------------------------------------ |
+| *type*                    | Filter                               |
+| `Esc`                     | Switch to normal mode                |
+| `Ctrl-j` / `Ctrl-k`       | Next / previous result               |
+| `Ctrl-n` / `Ctrl-p`, `↓` / `↑` | Next / previous result          |
+| `Ctrl-w`                  | Delete word before the cursor        |
+| `Ctrl-u`                  | Delete to start of line              |
+| `Ctrl-a` / `Ctrl-e`       | Start / end of line                  |
+| `←` / `→`, `Backspace`    | Move cursor / delete                 |
+
+| Normal mode               | Action                               |
+| ------------------------- | ------------------------------------ |
+| `j` / `k`                 | Next / previous result               |
+| `gg` / `G`                | First / last result                  |
+| `Ctrl-d` / `Ctrl-u`       | Half page down / up                  |
+| `Ctrl-f` / `Ctrl-b`       | Page down / up                       |
+| `i` `a` `I` `A` `/`       | Back to insert mode                  |
+| `h` `l` `0` `$` `w` `b`   | Move cursor in the query             |
+| `x` `D` `cc` `S`          | Edit the query                       |
+| `p`                       | Toggle preview                       |
+| `q` / `Esc`               | Cancel                               |
+
+| Any mode                  | Action                               |
+| ------------------------- | ------------------------------------ |
+| `Enter`                   | Jump to the selected directory       |
+| `Ctrl-c`                  | Cancel                               |
+| `Ctrl-r`                  | Rescan the root and refresh the cache |
+| `Alt-p`                   | Toggle preview                       |
+
+Queries support fzf syntax: space-separated terms, `^prefix`, `suffix$`,
+`'exact` and `!negate`.
+
+## Caching
+
+The directory list for each `(root, --all)` pair is stored in
+`$XDG_CACHE_HOME/vroom-vroom/` (usually `~/.cache/vroom-vroom/`). On launch,
+the cached list appears immediately. A background scan adds new directories
+as it finds them. When the scan finishes, it drops deleted directories and
+atomically rewrites the cache. A spinner shows in the header while the scan
+runs.
+
+## Development
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+To build the RPM locally:
+
+```sh
+cargo install cargo-generate-rpm
+cargo build --release
+cargo generate-rpm
+rpm -qpl target/generate-rpm/*.rpm
+```
+
+Pushing a `v*` tag runs the release workflow. It builds `x86_64` and
+`aarch64` RPMs and publishes them to a GitHub Release with SHA256 checksums.
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or
+[Apache-2.0](LICENSE-APACHE), at your option.
