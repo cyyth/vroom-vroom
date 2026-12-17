@@ -1,4 +1,6 @@
-use std::io::Write;
+use std::io::{IsTerminal, Write};
+use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -45,12 +47,30 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         cache,
     };
     match ui::run(app, session)? {
-        Some(path) => {
+        Some(path) if cli.print || !std::io::stdout().is_terminal() => {
             let mut out = std::io::stdout().lock();
             writeln!(out, "{}", path.display())?;
             out.flush()?;
             Ok(ExitCode::SUCCESS)
         }
+        Some(path) => Err(open_shell(&path)),
         None => Ok(ExitCode::from(EXIT_CANCELLED)),
     }
+}
+
+/// Replace this process with the user's shell, started in `dir`.
+///
+/// A child process cannot change its parent shell's directory, so without
+/// the `init` integration the next best thing is a shell that already lives
+/// in the selected directory. Only returns if `exec` fails.
+fn open_shell(dir: &Path) -> anyhow::Error {
+    let shell = std::env::var_os("SHELL")
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "/bin/sh".into());
+    let err = std::process::Command::new(&shell).current_dir(dir).exec();
+    anyhow::Error::new(err).context(format!(
+        "cannot start {} in {}",
+        Path::new(&shell).display(),
+        dir.display()
+    ))
 }

@@ -7,9 +7,10 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 /// Blazing-fast terminal directory jumper.
 ///
-/// Fuzzy-find a directory below DIR and print its absolute path to stdout.
-/// Use `vroom-vroom init <shell>` to let `vroom-vroom` / `vv` change your
-/// shell's working directory.
+/// Fuzzy-find a directory below DIR. Run directly, it opens your `$SHELL`
+/// in the selection; when stdout is captured (or with `--print`) it prints
+/// the absolute path instead. `vroom-vroom init <shell>` sets up `vv` to
+/// change the current shell's directory in place.
 #[derive(Debug, Parser)]
 #[command(name = "vroom-vroom", version, about, long_about = None)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -21,6 +22,11 @@ pub struct Cli {
     /// Include hidden and ignored directories (like `fd -H -I`)
     #[arg(short = 'a', long = "all")]
     pub all: bool,
+
+    /// Print the selected path instead of opening a shell in it
+    /// (implied when stdout is not a terminal, e.g. inside `$(...)`)
+    #[arg(short = 'p', long = "print")]
+    pub print: bool,
 
     /// Disable the folder preview pane
     #[arg(long = "no-preview")]
