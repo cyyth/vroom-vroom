@@ -165,6 +165,7 @@ struct Fixture {
     _tmp: tempfile::TempDir,
     root: PathBuf,
     cache: PathBuf,
+    home: PathBuf,
     out: PathBuf,
 }
 
@@ -182,8 +183,11 @@ impl Fixture {
             fs::create_dir_all(root.join(d)).unwrap();
         }
         fs::write(root.join("src/main.rs"), "").unwrap();
+        let home = base.join("home");
+        fs::create_dir_all(&home).unwrap();
         Self {
             root,
+            home,
             cache: base.join("cache"),
             out: base.join("out.txt"),
             _tmp: tmp,
@@ -195,7 +199,13 @@ impl Fixture {
         let bin = bin();
         let bin_dir = bin.parent().unwrap();
         let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap());
-        cmd.env("XDG_CACHE_HOME", &self.cache)
+        // Never touch the real user's dotfiles or state.
+        cmd.env("HOME", &self.home)
+            .env("XDG_CONFIG_HOME", self.home.join(".config"))
+            .env("XDG_STATE_HOME", self.home.join(".local/state"))
+            .env("XDG_DATA_HOME", self.home.join(".local/share"))
+            .env_remove("ZDOTDIR")
+            .env("XDG_CACHE_HOME", &self.cache)
             .env("PATH", path)
             .env("ROOT", &self.root)
             .env("OUT", &self.out)
@@ -426,13 +436,10 @@ fn direct_run_reopens_the_calling_shell_not_login_shell() {
         return;
     }
     let fx = Fixture::new();
-    let home = fx.root.parent().unwrap().join("home");
-    fs::create_dir_all(&home).unwrap();
     let mut cmd = fx.command("fish");
     cmd.args(["--no-config", "-c", "vroom-vroom $ROOT"])
         .env("SHELL", "/bin/bash")
-        .env("HOME", &home)
-        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("VROOM_VROOM_NO_SETUP_PROMPT", "1")
         .env("fish_greeting", "");
     let mut pty = Pty::spawn(cmd, false);
     pty.ready();
@@ -443,4 +450,88 @@ fn direct_run_reopens_the_calling_shell_not_login_shell() {
     let (status, _) = pty.finish();
     assert!(status.success());
     assert_eq!(fx.out(), format!("fish:{}", fx.path("src/components")));
+}
+
+// --- first-run setup prompt ---------------------------------------------------
+
+const SETUP_PROMPT: &str = "Add it now? [Y/n]";
+
+/// Run `vroom-vroom` directly from `shell -c`, answer the setup prompt with
+/// `answer` (if given), then cancel the picker.
+fn direct_from_shell(fx: &Fixture, shell: &str, args: &[&str], answer: Option<&str>) -> String {
+    let mut cmd = fx.command(shell);
+    let script = if shell == "fish" {
+        "vroom-vroom $ROOT"
+    } else {
+        r#"vroom-vroom "$ROOT""#
+    };
+    cmd.args(args).arg(script);
+    let mut pty = Pty::spawn(cmd, false);
+    if let Some(answer) = answer {
+        pty.wait_for(SETUP_PROMPT);
+        pty.keys(answer);
+    }
+    pty.ready();
+    pty.keys("\x03");
+    let screen = pty.screen();
+    let (status, _) = pty.finish();
+    assert_eq!(status.code(), Some(130), "screen:\n{screen}");
+    screen
+}
+
+#[test]
+fn first_run_offers_setup_and_installs_for_fish() {
+    if !shell_available("fish") {
+        return;
+    }
+    let fx = Fixture::new();
+    let args = ["--no-config", "-c"];
+    let screen = direct_from_shell(&fx, "fish", &args, Some("\r"));
+    assert!(screen.contains("config.fish"), "{screen}");
+    let rc = fs::read_to_string(fx.home.join(".config/fish/config.fish")).unwrap();
+    assert!(rc.contains("vroom-vroom init fish | source"), "{rc}");
+
+    // Asked only once.
+    let screen = direct_from_shell(&fx, "fish", &args, None);
+    assert!(!screen.contains(SETUP_PROMPT));
+}
+
+#[test]
+fn declining_setup_writes_nothing_and_never_asks_again() {
+    let fx = Fixture::new();
+    let args = ["--norc", "--noprofile", "-c"];
+    direct_from_shell(&fx, "bash", &args, Some("n\r"));
+    assert!(!fx.home.join(".bashrc").exists());
+    let screen = direct_from_shell(&fx, "bash", &args, None);
+    assert!(!screen.contains(SETUP_PROMPT));
+}
+
+#[test]
+fn accepting_setup_for_bash_appends_to_bashrc() {
+    let fx = Fixture::new();
+    fs::write(fx.home.join(".bashrc"), "export FOO=1\n").unwrap();
+    direct_from_shell(&fx, "bash", &["--norc", "--noprofile", "-c"], Some("y\r"));
+    let rc = fs::read_to_string(fx.home.join(".bashrc")).unwrap();
+    assert!(rc.starts_with("export FOO=1\n"));
+    assert!(rc.contains(r#"eval "$(vroom-vroom init bash)""#), "{rc}");
+}
+
+#[test]
+fn no_prompt_when_output_is_captured() {
+    // The wrapper (or `$(...)`) captures stdout: never prompt there.
+    let fx = Fixture::new();
+    let mut cmd = fx.command("bash");
+    cmd.args([
+        "--norc",
+        "--noprofile",
+        "-c",
+        r#"d=$(vroom-vroom "$ROOT"); echo "$?" > "$OUT""#,
+    ]);
+    let mut pty = Pty::spawn(cmd, false);
+    pty.ready();
+    pty.keys("\x03");
+    let screen = pty.screen();
+    pty.finish();
+    assert!(!screen.contains(SETUP_PROMPT));
+    assert_eq!(fx.out(), "130");
 }
