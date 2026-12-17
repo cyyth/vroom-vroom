@@ -40,22 +40,39 @@ cargo install --git https://github.com/cyyth/vroom-vroom
 
 ## Shell setup
 
-This works without any setup. When you select a directory, vroom-vroom opens
-your `$SHELL` inside it (`exit` takes you back). For a true in-place `cd`
-with no nested shell, add the wrapper functions to your shell config:
+To let `vv` change the directory of the shell you're in, load the shell
+integration. There are two ways.
 
-```sh
-# ~/.bashrc
-eval "$(vroom-vroom init bash)"
+**Option 1: answer the first-run prompt.** The first time you run `vv`
+without the integration, it asks once:
 
-# ~/.zshrc
-eval "$(vroom-vroom init zsh)"
+```text
+vroom-vroom: let `vv` change directory in place in fish?
+  This adds vroom-vroom init fish | source to ~/.config/fish/config.fish
+  Add it now? [Y/n]
 ```
+
+Press `Enter` to add it, then open a new terminal. If you answer `n`, it won't
+ask again. Set `VROOM_VROOM_NO_SETUP_PROMPT=1` to turn the prompt off
+entirely.
+
+**Option 2: add it yourself.** Add one line to your shell's startup file,
+then open a new terminal:
+
+| Shell | File                          | Line                             |
+| ----- | ----------------------------- | -------------------------------- |
+| bash  | `~/.bashrc`                   | `eval "$(vroom-vroom init bash)"` |
+| zsh   | `~/.zshrc`                    | `eval "$(vroom-vroom init zsh)"`  |
+| fish  | `~/.config/fish/config.fish`  | `vroom-vroom init fish \| source` |
+
+For example, in fish:
 
 ```fish
-# ~/.config/fish/config.fish
-vroom-vroom init fish | source
+echo 'vroom-vroom init fish | source' >> ~/.config/fish/config.fish
 ```
+
+Without the integration, `vv` still works. After you pick a directory, it
+opens a new copy of your current shell inside it (`exit` takes you back).
 
 ## Usage
 

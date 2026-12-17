@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- First-run prompt offering to add the shell integration to your bash, zsh
+  or fish startup file (disable with `VROOM_VROOM_NO_SETUP_PROMPT=1`).
+
 ### Fixed
 
 - Without shell integration, selecting a directory now re-opens the shell
