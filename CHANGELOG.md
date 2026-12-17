@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
 ### Added
 
 - First-run prompt offering to add the shell integration to your bash, zsh
@@ -28,5 +30,6 @@ All notable changes to this project are documented here. The format follows
 - Shell integration for bash, zsh and fish (`vroom-vroom init <shell>`).
 - Fedora RPM packaging and GitHub Actions CI/release workflows.
 
-[Unreleased]: https://github.com/cyyth/vroom-vroom/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cyyth/vroom-vroom/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/cyyth/vroom-vroom/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cyyth/vroom-vroom/releases/tag/v0.1.0
