@@ -85,9 +85,121 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  deb:
+    name: deb (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-deb-${{ matrix.target }}
+
+      - name: Install deb tooling
+        run: cargo install --locked cargo-deb
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Generate DEB
+        run: cargo deb --no-build --target ${{ matrix.target }}
+
+      - name: Verify DEB contents
+        run: |
+          set -euo pipefail
+          deb_file=$(ls target/${{ matrix.target }}/debian/*.deb)
+          echo "DEB: $deb_file"
+          dpkg-deb -I "$deb_file"
+          dpkg-deb -c "$deb_file" | awk '{print $NF}' | tee contents.txt
+          for f in ./usr/bin/vroom-vroom ./usr/bin/vv \
+                   ./usr/share/doc/vroom-vroom/README.md; do
+            grep -qx "$f" contents.txt || { echo "::error::missing $f in DEB"; exit 1; }
+          done
+          echo "DEB_FILE=$deb_file" >> "$GITHUB_ENV"
+
+      - name: Smoke-test binary
+        run: |
+          bin=target/${{ matrix.target }}/release/vroom-vroom
+          "$bin" --version
+          "$bin" init bash | bash -n
+
+      - name: Checksums
+        run: |
+          mkdir -p dist
+          cp "$DEB_FILE" dist/
+          cd dist
+          sha256sum -- *.deb > "$(basename "$DEB_FILE").sha256"
+          cat ./*.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macos (arm64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-aarch64-apple-darwin
+
+      - name: Build release binary
+        run: cargo build --release --locked --target aarch64-apple-darwin
+
+      - name: Smoke-test binary
+        run: |
+          bin=target/aarch64-apple-darwin/release/vroom-vroom
+          file "$bin" | grep -q arm64
+          "$bin" --version
+          "$bin" init bash | bash -n
+          "$bin" init zsh | zsh -n
+
+      - name: Package tarball and checksum
+        run: |
+          set -euo pipefail
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          archive="vroom-vroom-${version}-aarch64-apple-darwin.tar.gz"
+          mkdir -p dist/stage
+          cp target/aarch64-apple-darwin/release/vroom-vroom README.md LICENSE-MIT LICENSE-APACHE dist/stage/
+          ln -s vroom-vroom dist/stage/vv
+          tar -C dist/stage -czf "dist/${archive}" .
+          rm -rf dist/stage
+          cd dist
+          shasum -a 256 -- "${archive}" > "${archive}.sha256"
+          cat "${archive}.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-arm64
+          path: dist/*
+          if-no-files-found: error
+
   release:
     name: GitHub Release
-    needs: rpm
+    needs: [rpm, deb, macos]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
@@ -96,13 +208,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
-          pattern: rpm-*
           merge-multiple: true
 
       - name: Combined checksums
         run: |
           cd dist
-          sha256sum -- *.rpm > SHA256SUMS
+          sha256sum -- *.rpm *.deb *.tar.gz > SHA256SUMS
           cat SHA256SUMS
 
       - uses: softprops/action-gh-release@v3
@@ -113,5 +224,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/*.rpm
+            dist/*.deb
+            dist/*.tar.gz
             dist/*.sha256
             dist/SHA256SUMS

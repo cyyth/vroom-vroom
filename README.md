@@ -34,6 +34,27 @@ sudo dnf install ./vroom-vroom-*.rpm
 
 This installs `/usr/bin/vroom-vroom` and the `/usr/bin/vv` alias.
 
+### Debian / Ubuntu (`.deb`)
+
+Download the amd64 `.deb` from the
+[latest release](https://github.com/cyyth/vroom-vroom/releases/latest), then:
+
+```sh
+sudo apt install ./vroom-vroom_*.deb
+```
+
+This installs `/usr/bin/vroom-vroom` and the `/usr/bin/vv` alias.
+
+### macOS (Apple Silicon)
+
+Download the `aarch64-apple-darwin.tar.gz` archive from the
+[latest release](https://github.com/cyyth/vroom-vroom/releases/latest), then:
+
+```sh
+tar -xzf vroom-vroom-*-aarch64-apple-darwin.tar.gz
+sudo mv vroom-vroom vv /usr/local/bin/
+```
+
 ### From source
 
 ```sh
@@ -160,20 +181,22 @@ cargo test
 
 `tests/e2e.rs` drives the real TUI through a pseudo-terminal, including the
 bash, zsh and fish integrations. Missing shells are skipped locally. CI sets
-`VV_E2E_REQUIRE_SHELLS=1`, and also installs the RPM on `fedora:latest` and
-reruns the suite against `/usr/bin/vroom-vroom` (`VV_E2E_BIN`).
+`VV_E2E_REQUIRE_SHELLS=1`, builds `.rpm`, `.deb`, and Apple Silicon macOS
+binaries, and installs the packages on `fedora:latest` and `ubuntu:latest` to
+rerun the suite against `/usr/bin/vroom-vroom` (`VV_E2E_BIN`).
 
-To build the RPM locally:
+To build the RPM or DEB locally:
 
 ```sh
-cargo install cargo-generate-rpm
+cargo install cargo-generate-rpm cargo-deb
 cargo build --release
 cargo generate-rpm
-rpm -qpl target/generate-rpm/*.rpm
+cargo deb --no-build
 ```
 
-Pushing a `v*` tag runs the release workflow. It builds the `x86_64` RPM
-and publishes it to a GitHub Release with SHA256 checksums.
+Pushing a `v*` tag runs the release workflow. It builds the `x86_64` `.rpm`,
+`amd64` `.deb`, and `aarch64-apple-darwin` tarball and publishes them to a
+GitHub Release with SHA256 checksums.
 
 ## License
 
