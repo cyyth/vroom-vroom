@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Added
+
+- Debian/Ubuntu x64 (`.deb`) package and macOS Apple Silicon
+  (`aarch64-apple-darwin`) binary tarball in CI and GitHub Releases.
+- Animated demo GIF in `README.md`.
+
+### Changed
+
+- Updated dependencies (`ratatui` 0.30.2, `postcard` 1.2.0, `ignore` 0.4.35).
+
 ## [0.1.1] - 2026-12-17
 
 ### Added
@@ -30,6 +42,7 @@ All notable changes to this project are documented here. The format follows
 - Shell integration for bash, zsh and fish (`vroom-vroom init <shell>`).
 - Fedora RPM packaging and GitHub Actions CI/release workflows.
 
-[Unreleased]: https://github.com/cyyth/vroom-vroom/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/cyyth/vroom-vroom/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/cyyth/vroom-vroom/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cyyth/vroom-vroom/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cyyth/vroom-vroom/releases/tag/v0.1.0
