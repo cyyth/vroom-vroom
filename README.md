@@ -7,6 +7,8 @@ A blazing-fast terminal directory jumper. It combines `fd`-style directory
 discovery with `fzf`-style fuzzy finding in one native Rust binary, with a
 vim-style TUI. Its short alias is **`vv`**.
 
+![vroom-vroom demo](assets/demo.gif)
+
 - **Fast discovery.** It uses the parallel walker from `ignore`, the same
   one `fd` and `ripgrep` use. It respects `.gitignore`, `.ignore` and
   `.fdignore`.
